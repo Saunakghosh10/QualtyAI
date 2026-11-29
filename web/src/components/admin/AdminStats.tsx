@@ -248,6 +248,7 @@ export default function AdminStats() {
                         <tr>
                           <th scope="col">Name</th>
                           <th scope="col">Email</th>
+                          <th scope="col">Phone</th>
                           <th scope="col">Role</th>
                           <th scope="col">Company</th>
                           <th scope="col">Joined</th>
@@ -264,6 +265,7 @@ export default function AdminStats() {
                                 <span className="adm-tag">unconfirmed</span>
                               )}
                             </td>
+                            <td className="font-mono">{u.phone ?? "—"}</td>
                             <td>{u.role}</td>
                             <td>{u.company ?? "—"}</td>
                             <td>{when(u.createdAt)}</td>
