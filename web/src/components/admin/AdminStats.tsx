@@ -5,17 +5,34 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { ArrowLeft, ArrowClockwise } from "@phosphor-icons/react";
 import { useDB, isRemote, adminStats } from "@/lib/store";
 import { useViewer } from "@/lib/viewer";
-import { statsFromDB, normaliseStats, margin, type QualtyStats } from "@/lib/stats";
+import {
+  statsFromDB,
+  normaliseStats,
+  margin,
+  type QualtyStats,
+} from "@/lib/stats";
 
 const noop = () => () => {};
 /** False while prerendering, true in the browser, so dates are read only on the client. */
-const useInBrowser = () => useSyncExternalStore(noop, () => true, () => false);
+const useInBrowser = () =>
+  useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  );
 
-const usd = (n: number) => `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+const usd = (n: number) =>
+  `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 const when = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "Never";
+  iso
+    ? new Date(iso).toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : "Never";
 
-/** The Qualty team's view of the whole platform: people, companies, orders and money. */
+/** Qualty in numbers: people, companies, orders and money. Open to anyone; names and emails show to admins only. */
 export default function AdminStats() {
   const viewer = useViewer();
   const db = useDB();
@@ -37,11 +54,17 @@ export default function AdminStats() {
   }, []);
 
   useEffect(() => {
-    if (!isRemote || viewer.kind !== "admin") return;
+    if (!isRemote || viewer.kind === "loading") return;
     let live = true;
     adminStats()
       .then((raw) => live && setRemote(normaliseStats(raw)))
-      .catch((e: unknown) => live && setError(e instanceof Error ? e.message : "Couldn't load the numbers."));
+      .catch(
+        (e: unknown) =>
+          live &&
+          setError(
+            e instanceof Error ? e.message : "Couldn't load the numbers.",
+          ),
+      );
     return () => {
       live = false;
     };
@@ -53,14 +76,7 @@ export default function AdminStats() {
         <p className="adm-muted">Checking your sign-in…</p>
       </Shell>
     );
-  if (isRemote && viewer.kind !== "admin")
-    return (
-      <Shell>
-        <h1 className="adm-title">Platform stats</h1>
-        <p className="adm-muted">Only the Qualty team can see this page. Sign in with a Qualty admin account.</p>
-      </Shell>
-    );
-
+  const isAdmin = viewer.kind === "admin";
   const s = isRemote ? remote : statsFromDB(db);
 
   return (
@@ -68,11 +84,21 @@ export default function AdminStats() {
       <div className="adm-head">
         <div>
           <h1 className="adm-title">Platform stats</h1>
-          <p className="adm-muted">{isRemote ? "Live from the Qualty database." : "Demo data from this browser."}</p>
+          <p className="adm-muted">
+            {isRemote
+              ? "Live from the Qualty database."
+              : "Demo data from this browser."}
+          </p>
         </div>
         {isRemote && (
-          <button type="button" className="btn-secondary adm-refresh" onClick={() => void load()} disabled={busy}>
-            <ArrowClockwise size={16} aria-hidden="true" /> {busy ? "Loading…" : "Refresh"}
+          <button
+            type="button"
+            className="btn-secondary adm-refresh"
+            onClick={() => void load()}
+            disabled={busy}
+          >
+            <ArrowClockwise size={16} aria-hidden="true" />{" "}
+            {busy ? "Loading…" : "Refresh"}
           </button>
         )}
       </div>
@@ -90,15 +116,34 @@ export default function AdminStats() {
             <Stat
               label="People signed up"
               value={s.users ? s.users.total : "—"}
-              note={s.users ? `${s.users.last7} in the last 7 days` : "Counted with Supabase only"}
+              note={
+                s.users
+                  ? `${s.users.last7} in the last 7 days`
+                  : "Counted with Supabase only"
+              }
             />
-            <Stat label="Inspection companies" value={s.companies.total} note={`${s.companies.kycVerified} KYC verified`} />
-            <Stat label="Orders" value={s.orders.total} note={`${s.orders.last7} in the last 7 days`} />
-            <Stat label="Qualty margin" value={usd(margin(s))} note={`on ${usd(s.money.customerTotal)} customer price`} />
+            <Stat
+              label="Inspection companies"
+              value={s.companies.total}
+              note={`${s.companies.kycVerified} KYC verified`}
+            />
+            <Stat
+              label="Orders"
+              value={s.orders.total}
+              note={`${s.orders.last7} in the last 7 days`}
+            />
+            <Stat
+              label="Qualty margin"
+              value={usd(margin(s))}
+              note={`on ${usd(s.money.customerTotal)} customer price`}
+            />
           </dl>
 
           <div className="adm-grid">
-            <section className="adm-panel adm-wide" aria-labelledby="adm-signups">
+            <section
+              className="adm-panel adm-wide"
+              aria-labelledby="adm-signups"
+            >
               <h2 id="adm-signups" className="adm-h2">
                 Sign-ups, last 30 days
               </h2>
@@ -114,7 +159,9 @@ export default function AdminStats() {
                   ["Email confirmed", s.users?.confirmed ?? "—"],
                   ["Signed in, last 7 days", s.users?.activeLast7 ?? "—"],
                   ["New, last 30 days", s.users?.last30 ?? "—"],
-                  ...Object.entries(s.roles).map(([r, n]) => [`Role: ${r}`, n] as [string, number]),
+                  ...Object.entries(s.roles).map(
+                    ([r, n]) => [`Role: ${r}`, n] as [string, number],
+                  ),
                 ]}
               />
             </section>
@@ -172,50 +219,63 @@ export default function AdminStats() {
               {s.byService.length === 0 ? (
                 <p className="adm-muted">No orders yet.</p>
               ) : (
-                <Rows rows={s.byService.map((b) => [b.service, b.count] as [string, number])} />
+                <Rows
+                  rows={s.byService.map(
+                    (b) => [b.service, b.count] as [string, number],
+                  )}
+                />
               )}
             </section>
 
-            <section className="adm-panel adm-wide" aria-labelledby="adm-recent">
-              <h2 id="adm-recent" className="adm-h2">
-                Latest sign-ups
-              </h2>
-              {s.recentSignups.length === 0 ? (
-                <p className="adm-muted">
-                  {s.users ? "No one has signed up yet." : "Sign-ups are listed with Supabase only."}
-                </p>
-              ) : (
-                <div className="adm-table-wrap">
-                  <table className="adm-table">
-                    <thead>
-                      <tr>
-                        <th scope="col">Name</th>
-                        <th scope="col">Email</th>
-                        <th scope="col">Role</th>
-                        <th scope="col">Company</th>
-                        <th scope="col">Joined</th>
-                        <th scope="col">Last sign-in</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {s.recentSignups.map((u) => (
-                        <tr key={u.email + u.createdAt}>
-                          <td>{u.name || "—"}</td>
-                          <td className="font-mono">
-                            {u.email}
-                            {!u.confirmed && <span className="adm-tag">unconfirmed</span>}
-                          </td>
-                          <td>{u.role}</td>
-                          <td>{u.company ?? "—"}</td>
-                          <td>{when(u.createdAt)}</td>
-                          <td>{when(u.lastSignIn)}</td>
+            {(isAdmin || !isRemote) && (
+              <section
+                className="adm-panel adm-wide"
+                aria-labelledby="adm-recent"
+              >
+                <h2 id="adm-recent" className="adm-h2">
+                  Latest sign-ups
+                </h2>
+                {s.recentSignups.length === 0 ? (
+                  <p className="adm-muted">
+                    {s.users
+                      ? "No one has signed up yet."
+                      : "Sign-ups are listed with Supabase only."}
+                  </p>
+                ) : (
+                  <div className="adm-table-wrap">
+                    <table className="adm-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Name</th>
+                          <th scope="col">Email</th>
+                          <th scope="col">Role</th>
+                          <th scope="col">Company</th>
+                          <th scope="col">Joined</th>
+                          <th scope="col">Last sign-in</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </section>
+                      </thead>
+                      <tbody>
+                        {s.recentSignups.map((u) => (
+                          <tr key={u.email + u.createdAt}>
+                            <td>{u.name || "—"}</td>
+                            <td className="font-mono">
+                              {u.email}
+                              {!u.confirmed && (
+                                <span className="adm-tag">unconfirmed</span>
+                              )}
+                            </td>
+                            <td>{u.role}</td>
+                            <td>{u.company ?? "—"}</td>
+                            <td>{when(u.createdAt)}</td>
+                            <td>{when(u.lastSignIn)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            )}
           </div>
         </>
       )}
@@ -231,44 +291,190 @@ function Shell({ children }: { children: React.ReactNode }) {
       </Link>
       {children}
       <style jsx global>{`
-        .adm { max-width: 1200px; margin: 0 auto; padding: 32px clamp(16px, 4vw, 40px) 64px; color: var(--text-main); }
-        .adm-back { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); text-decoration: none; margin-bottom: 16px; }
-        .adm-back:hover { color: var(--text-main); }
-        .adm-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
-        .adm-title { font-size: 28px; font-weight: 600; margin: 0 0 4px; }
-        .adm-h2 { font-size: 15px; font-weight: 600; margin: 0 0 12px; }
-        .adm-muted { color: var(--text-secondary); font-size: 14px; margin: 0; }
-        .adm-error { color: var(--danger); font-size: 14px; margin: 0 0 16px; }
-        .adm-refresh { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; font-size: 13px; }
-        .adm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 0 0 24px; }
-        .adm-stat { background: var(--bg-card); border: 1px solid var(--border-main); border-radius: 12px; padding: 16px 20px; }
-        .adm-stat dt { font-size: 13px; color: var(--text-secondary); }
-        .adm-stat dd { margin: 4px 0 0; }
-        .adm-stat-value { display: block; font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
-        .adm-stat-note { display: block; font-size: 12px; color: var(--text-muted); margin-top: 4px; }
-        .adm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
-        .adm-panel { background: var(--bg-card); border: 1px solid var(--border-main); border-radius: 12px; padding: 20px; min-width: 0; }
-        .adm-wide { grid-column: 1 / -1; }
-        .adm-rows { list-style: none; margin: 0; padding: 0; }
-        .adm-rows li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; font-size: 14px; border-top: 1px solid var(--border-main); }
-        .adm-rows li:first-child { border-top: 0; }
-        .adm-rows span:first-child { color: var(--text-secondary); }
-        .adm-rows span:last-child { font-variant-numeric: tabular-nums; font-weight: 500; }
-        .adm-bars { display: flex; align-items: flex-end; gap: 4px; height: 120px; }
-        .adm-bar { flex: 1; min-width: 0; background: var(--accent-primary); border-radius: 4px 4px 0 0; }
-        .adm-bar[data-zero] { background: var(--border-main); }
-        .adm-bars-axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted); margin-top: 8px; }
-        .adm-table-wrap { overflow-x: auto; }
-        .adm-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-        .adm-table th { text-align: left; font-weight: 500; color: var(--text-secondary); padding: 8px 12px 8px 0; white-space: nowrap; }
-        .adm-table td { padding: 8px 12px 8px 0; border-top: 1px solid var(--border-main); white-space: nowrap; }
-        .adm-tag { margin-left: 8px; font-family: inherit; font-size: 12px; color: var(--warning-text); }
+        .adm {
+          max-width: 1200px;
+          margin: 0 auto;
+          padding: 32px clamp(16px, 4vw, 40px) 64px;
+          color: var(--text-main);
+        }
+        .adm-back {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 13px;
+          color: var(--text-secondary);
+          text-decoration: none;
+          margin-bottom: 16px;
+        }
+        .adm-back:hover {
+          color: var(--text-main);
+        }
+        .adm-head {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-end;
+          gap: 16px;
+          flex-wrap: wrap;
+          margin-bottom: 24px;
+        }
+        .adm-title {
+          font-size: 28px;
+          font-weight: 600;
+          margin: 0 0 4px;
+        }
+        .adm-h2 {
+          font-size: 15px;
+          font-weight: 600;
+          margin: 0 0 12px;
+        }
+        .adm-muted {
+          color: var(--text-secondary);
+          font-size: 14px;
+          margin: 0;
+        }
+        .adm-error {
+          color: var(--danger);
+          font-size: 14px;
+          margin: 0 0 16px;
+        }
+        .adm-refresh {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          padding: 8px 16px;
+          font-size: 13px;
+        }
+        .adm-stats {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+          gap: 16px;
+          margin: 0 0 24px;
+        }
+        .adm-stat {
+          background: var(--bg-card);
+          border: 1px solid var(--border-main);
+          border-radius: 12px;
+          padding: 16px 20px;
+        }
+        .adm-stat dt {
+          font-size: 13px;
+          color: var(--text-secondary);
+        }
+        .adm-stat dd {
+          margin: 4px 0 0;
+        }
+        .adm-stat-value {
+          display: block;
+          font-size: 28px;
+          font-weight: 600;
+          font-variant-numeric: tabular-nums;
+        }
+        .adm-stat-note {
+          display: block;
+          font-size: 12px;
+          color: var(--text-muted);
+          margin-top: 4px;
+        }
+        .adm-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+          gap: 16px;
+        }
+        .adm-panel {
+          background: var(--bg-card);
+          border: 1px solid var(--border-main);
+          border-radius: 12px;
+          padding: 20px;
+          min-width: 0;
+        }
+        .adm-wide {
+          grid-column: 1 / -1;
+        }
+        .adm-rows {
+          list-style: none;
+          margin: 0;
+          padding: 0;
+        }
+        .adm-rows li {
+          display: flex;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 8px 0;
+          font-size: 14px;
+          border-top: 1px solid var(--border-main);
+        }
+        .adm-rows li:first-child {
+          border-top: 0;
+        }
+        .adm-rows span:first-child {
+          color: var(--text-secondary);
+        }
+        .adm-rows span:last-child {
+          font-variant-numeric: tabular-nums;
+          font-weight: 500;
+        }
+        .adm-bars {
+          display: flex;
+          align-items: flex-end;
+          gap: 4px;
+          height: 120px;
+        }
+        .adm-bar {
+          flex: 1;
+          min-width: 0;
+          background: var(--accent-primary);
+          border-radius: 4px 4px 0 0;
+        }
+        .adm-bar[data-zero] {
+          background: var(--border-main);
+        }
+        .adm-bars-axis {
+          display: flex;
+          justify-content: space-between;
+          font-size: 12px;
+          color: var(--text-muted);
+          margin-top: 8px;
+        }
+        .adm-table-wrap {
+          overflow-x: auto;
+        }
+        .adm-table {
+          width: 100%;
+          border-collapse: collapse;
+          font-size: 13px;
+        }
+        .adm-table th {
+          text-align: left;
+          font-weight: 500;
+          color: var(--text-secondary);
+          padding: 8px 12px 8px 0;
+          white-space: nowrap;
+        }
+        .adm-table td {
+          padding: 8px 12px 8px 0;
+          border-top: 1px solid var(--border-main);
+          white-space: nowrap;
+        }
+        .adm-tag {
+          margin-left: 8px;
+          font-family: inherit;
+          font-size: 12px;
+          color: var(--warning-text);
+        }
       `}</style>
     </main>
   );
 }
 
-function Stat({ label, value, note }: { label: string; value: number | string; note: string }) {
+function Stat({
+  label,
+  value,
+  note,
+}: {
+  label: string;
+  value: number | string;
+  note: string;
+}) {
   return (
     <div className="adm-stat">
       <dt>{label}</dt>
@@ -298,7 +504,11 @@ function Bars({ days }: { days: { day: string; count: number }[] }) {
   const total = days.reduce((s, d) => s + d.count, 0);
   return (
     <figure style={{ margin: 0 }}>
-      <div className="adm-bars" role="img" aria-label={`${total} sign-ups in the last 30 days`}>
+      <div
+        className="adm-bars"
+        role="img"
+        aria-label={`${total} sign-ups in the last 30 days`}
+      >
         {days.map((d) => (
           <div
             key={d.day}
