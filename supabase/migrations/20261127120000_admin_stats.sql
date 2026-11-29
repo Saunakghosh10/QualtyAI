@@ -1,13 +1,11 @@
 -- Numbers for the Qualty team's stats page (/admin): sign-ups, companies, orders and money.
--- Admins only. Reads auth.users, which the browser can't, so it runs as security definer.
+-- Anyone can read the counts, signed in or not (Saunak, 2026-11-29). Only counts and totals go out;
+-- the list of recent sign-ups (names, emails) is returned to Qualty admins only.
+-- Reads auth.users, which the browser can't, so it runs as security definer.
 
 create or replace function public.admin_stats() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  if not public.is_admin() then
-    raise exception 'Only the Qualty team can see these numbers' using errcode = '42501';
-  end if;
-
   return jsonb_build_object(
     'users', (
       select jsonb_build_object(
@@ -59,7 +57,7 @@ begin
       'invoiced', (select coalesce(sum(round(i.amount_usd * (1 - i.discount_pct / 100), 2)), 0) from public.invoices i),
       'collected', (select coalesce(sum(p.amount_usd), 0) from public.payments p)),
 
-    'recentSignups', (
+    'recentSignups', case when not public.is_admin() then '[]'::jsonb else (
       select coalesce(jsonb_agg(r order by r."createdAt" desc), '[]'::jsonb)
       from (
         select coalesce(nullif(p.full_name, ''), u.raw_user_meta_data ->> 'full_name', '') as name,
@@ -72,9 +70,9 @@ begin
                u.last_sign_in_at as "lastSignIn"
         from auth.users u left join public.profiles p on p.id = u.id
         order by u.created_at desc
-        limit 25) r)
+        limit 25) r) end
   );
 end $$;
 
-revoke execute on function public.admin_stats() from public, anon;
-grant execute on function public.admin_stats() to authenticated;
+revoke execute on function public.admin_stats() from public;
+grant execute on function public.admin_stats() to anon, authenticated;
