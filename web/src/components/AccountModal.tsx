@@ -18,7 +18,8 @@ const field: React.CSSProperties = {
 const label: React.CSSProperties = { display: "flex", flexDirection: "column", gap: "4px", fontSize: "12.5px", color: "var(--text-secondary)" };
 
 /** Sign in or create an account. Opens on the "qualty:open-auth" event. Only used with the Supabase backend. */
-export default function AccountModal() {
+/** `stay`: keep the person on the current page after sign-in (used by /admin) instead of sending companies and admins to /dashboard. */
+export default function AccountModal({ stay = false }: { stay?: boolean } = {}) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [f, setF] = useState({ name: "", email: "", password: "", asCompany: false });
@@ -32,13 +33,15 @@ export default function AccountModal() {
 
   useEffect(() => {
     if (!justSignedIn.current) return;
-    if (viewer.kind === "company" || viewer.kind === "admin") {
+    if (stay) {
+      if (viewer.kind !== "loading" && viewer.kind !== "visitor") justSignedIn.current = false;
+    } else if (viewer.kind === "company" || viewer.kind === "admin") {
       justSignedIn.current = false;
       router.push("/dashboard");
     } else if (viewer.kind === "customer") {
       justSignedIn.current = false;
     }
-  }, [viewer.kind, router]);
+  }, [viewer.kind, router, stay]);
 
   useEffect(() => {
     const on = (e: Event) => {

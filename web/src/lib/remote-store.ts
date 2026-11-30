@@ -759,9 +759,8 @@ export async function setCustomerPrice(orderId: string, priceUSD: number): Promi
   return [];
 }
 
-/** Platform numbers for the Qualty team's stats page (admins only, checked in the database). */
+/** Platform numbers for /admin. Counts are open to anyone; names, emails and phones come back for admins only (checked in the database). */
 export async function adminStats(): Promise<unknown> {
-  need();
   const { data, error } = await sb().rpc("admin_stats");
   if (error) throw new Error(error.message);
   return data;

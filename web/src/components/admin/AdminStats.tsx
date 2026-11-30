@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, ArrowClockwise } from "@phosphor-icons/react";
-import { useDB, isRemote, adminStats } from "@/lib/store";
+import { ArrowLeft, ArrowClockwise, LockSimple } from "@phosphor-icons/react";
+import AccountModal from "@/components/AccountModal";
+import { useDB, isRemote, adminStats, signOut, useSession } from "@/lib/store";
 import { useViewer } from "@/lib/viewer";
 import {
   statsFromDB,
@@ -21,6 +22,11 @@ const useInBrowser = () =>
     () => false,
   );
 
+const openSignIn = () =>
+  window.dispatchEvent(
+    new CustomEvent("qualty:open-auth", { detail: { mode: "signin" } }),
+  );
+
 const usd = (n: number) =>
   `$${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 const when = (iso: string | null) =>
@@ -35,6 +41,7 @@ const when = (iso: string | null) =>
 /** Qualty in numbers: people, companies, orders and money. Open to anyone; names and emails show to admins only. */
 export default function AdminStats() {
   const viewer = useViewer();
+  const { session } = useSession();
   const db = useDB();
   const inBrowser = useInBrowser();
   const [remote, setRemote] = useState<QualtyStats | null>(null);
@@ -91,17 +98,42 @@ export default function AdminStats() {
           </p>
         </div>
         {isRemote && (
-          <button
-            type="button"
-            className="btn-secondary adm-refresh"
-            onClick={() => void load()}
-            disabled={busy}
-          >
-            <ArrowClockwise size={16} aria-hidden="true" />{" "}
-            {busy ? "Loading…" : "Refresh"}
-          </button>
+          <div className="adm-actions">
+            {session ? (
+              <span className="adm-who">
+                <span className="adm-muted">
+                  {isAdmin ? "Admin" : "Signed in"} · {session.email}
+                </span>
+                <button
+                  type="button"
+                  className="adm-link"
+                  onClick={() => void signOut()}
+                >
+                  Sign out
+                </button>
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="btn-primary adm-refresh"
+                onClick={openSignIn}
+              >
+                Admin sign in
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn-secondary adm-refresh"
+              onClick={() => void load()}
+              disabled={busy}
+            >
+              <ArrowClockwise size={16} aria-hidden="true" />{" "}
+              {busy ? "Loading…" : "Refresh"}
+            </button>
+          </div>
         )}
       </div>
+      {isRemote && <AccountModal stay />}
 
       {error && (
         <p role="alert" className="adm-error">
@@ -278,6 +310,33 @@ export default function AdminStats() {
                 )}
               </section>
             )}
+            {!isAdmin && isRemote && (
+              <section
+                className="adm-panel adm-wide adm-locked"
+                aria-labelledby="adm-recent"
+              >
+                <LockSimple size={20} aria-hidden="true" className="adm-lock" />
+                <div>
+                  <h2 id="adm-recent" className="adm-h2">
+                    Latest sign-ups
+                  </h2>
+                  <p className="adm-muted">
+                    {session
+                      ? `${session.email} isn't a Qualty admin, so names, emails and phone numbers stay hidden.`
+                      : "Names, emails and phone numbers are for Qualty admins. Sign in to see them."}
+                  </p>
+                </div>
+                {!session && (
+                  <button
+                    type="button"
+                    className="btn-primary adm-refresh"
+                    onClick={openSignIn}
+                  >
+                    Admin sign in
+                  </button>
+                )}
+              </section>
+            )}
           </div>
         </>
       )}
@@ -338,6 +397,52 @@ function Shell({ children }: { children: React.ReactNode }) {
           color: var(--danger);
           font-size: 14px;
           margin: 0 0 16px;
+        }
+        .adm-actions {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          flex-wrap: wrap;
+        }
+        .adm-who {
+          display: inline-flex;
+          align-items: center;
+          gap: 12px;
+          font-size: 13px;
+        }
+        .adm-who .adm-muted {
+          margin: 0;
+        }
+        .adm-link {
+          background: none;
+          border: 0;
+          padding: 0;
+          font: inherit;
+          font-size: 13px;
+          color: var(--accent-primary);
+          cursor: pointer;
+        }
+        .adm-link:hover {
+          text-decoration: underline;
+        }
+        .adm-locked {
+          display: flex;
+          align-items: center;
+          gap: 16px;
+          flex-wrap: wrap;
+        }
+        .adm-locked > div {
+          flex: 1 1 280px;
+        }
+        .adm-locked .adm-h2 {
+          margin-bottom: 4px;
+        }
+        .adm-locked .adm-muted {
+          margin: 0;
+        }
+        .adm-lock {
+          color: var(--text-muted);
+          flex-shrink: 0;
         }
         .adm-refresh {
           display: inline-flex;
