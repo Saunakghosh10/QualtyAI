@@ -233,12 +233,16 @@ export function ConsoleCard({
   onCompanyChange,
   identity = true,
   roomsInNewTab = false,
+  activeTab,
+  onTabChange,
 }: {
   company: Company;
   mine?: Company[];
   onCompanyChange?: (id: string) => void;
   identity?: boolean;
   roomsInNewTab?: boolean;
+  activeTab?: ConsoleTab;
+  onTabChange?: (tab: ConsoleTab) => void;
 }) {
   const db = useDB();
   const { session } = useSession();
@@ -253,8 +257,13 @@ export function ConsoleCard({
   const role: TeamRole = viewer?.role ?? "owner";
   const tabs: { area: ConsoleTab; label: string; icon: React.ReactNode }[] = TABS.filter((t) => canAccess(role, t.area));
   if (kind === "admin" || kind === "demo") tabs.push(QUALTY_TAB);
-  const [tab, setTab] = useState<ConsoleTab>("enquiries");
-  const current = tabs.some((t) => t.area === tab) ? tab : tabs[0].area;
+  const [internalTab, setInternalTab] = useState<ConsoleTab>("enquiries");
+  const selectedTab = activeTab ?? internalTab;
+  const selectTab = (next: ConsoleTab) => {
+    setInternalTab(next);
+    onTabChange?.(next);
+  };
+  const current = tabs.some((t) => t.area === selectedTab) ? selectedTab : tabs[0].area;
 
   const roleControl = isRemote ? (
     <span>
@@ -296,13 +305,13 @@ export function ConsoleCard({
             {roleControl}
           </div>
         </header>
-        <div role="tablist" aria-label="Company console" style={{ display: "flex", gap: "4px", padding: "8px 12px", overflowX: "auto", borderBottom: "1px solid var(--border-main)", backgroundColor: "var(--bg-subtle)" }}>
+        <div role="tablist" aria-label="Company console" style={{ display: "flex", flexWrap: "wrap", gap: "4px", padding: "8px 12px", borderBottom: "1px solid var(--border-main)", backgroundColor: "var(--bg-subtle)" }}>
           {tabs.map((t) => (
             <button
               key={t.area}
               role="tab"
               aria-selected={current === t.area}
-              onClick={() => setTab(t.area)}
+              onClick={() => selectTab(t.area)}
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -326,8 +335,8 @@ export function ConsoleCard({
         <div role="tabpanel" style={{ padding: "clamp(14px, 3vw, 20px)" }}>
           {current === "orders" && <OrdersTab company={company} />}
           {current === "enquiries" && <EnquiriesTab company={company} />}
-          {current === "store" && <StoreTab company={company} />}
-          {current === "payments" && <PayoutsTab company={company} />}
+          {current === "store" && <StoreTab company={company} canEdit={role === "owner" || role === "sales"} />}
+          {current === "payments" && <PayoutsTab company={company} onOpenKyc={canAccess(role, "kyc") ? () => selectTab("kyc") : undefined} />}
           {current === "certificates" && <CertificatesTab company={company} />}
           {current === "compliance" && <ComplianceTab company={company} />}
           {current === "kyc" && <KycTab company={company} />}
@@ -551,7 +560,7 @@ const blankListing = () => ({
   active: true,
 });
 
-function StoreTab({ company }: { company: Company }) {
+function StoreTab({ company, canEdit = true }: { company: Company; canEdit?: boolean }) {
   const db = useDB();
   const listings = db.listings.filter((l) => l.companyId === company.id);
   const [f, setF] = useState(blankListing());
@@ -604,72 +613,78 @@ function StoreTab({ company }: { company: Company }) {
 
   return (
     <Panel title="Your service store" hint="Customers booking a quick inspection see these listings when the service, port, date, commodity and budget match. Cheapest shows first.">
-      <form onSubmit={submit} style={{ ...row, display: "block" }}>
-        <div style={grid}>
-          <label style={label}>Service
-            <select value={f.service} onChange={set("service")} style={field}>
-              {SERVICES.map((s) => <option key={s}>{s}</option>)}
-            </select>
-          </label>
-          <label style={label}>Port or city<input value={f.location} onChange={set("location")} placeholder={rate != null ? ALL_INDIA : "Mundra"} list={rate != null ? "qualty-standard-locations" : undefined} style={field} /></label>
-          {rate != null && (
-            <datalist id="qualty-standard-locations">
-              <option value={ALL_INDIA} />
-            </datalist>
-          )}
-          <label style={label}>Commodities (comma separated, blank = any)<input value={f.commodities} onChange={set("commodities")} placeholder="Rice, Wheat" style={field} /></label>
-          <label style={label}>Price (USD)
-            <input
-              type="number"
-              min={1}
-              value={allIndia ? String(rate) : f.priceUSD}
-              onChange={set("priceUSD")}
-              readOnly={allIndia}
-              aria-describedby={allIndia ? "standard-rate-note" : undefined}
-              style={{ ...field, ...money, ...(allIndia ? { backgroundColor: "var(--bg-subtle)", color: "var(--text-secondary)" } : {}) }}
-            />
-          </label>
-          <label style={label}>Discount %
-            <input type="number" min={0} max={99} value={allIndia ? "" : f.discountPct} onChange={set("discountPct")} placeholder="0" disabled={allIndia} style={{ ...field, ...(allIndia ? { backgroundColor: "var(--bg-subtle)" } : {}) }} />
-          </label>
-          <label style={label}>Turnaround (days)<input type="number" min={1} value={f.turnaroundDays} onChange={set("turnaroundDays")} style={field} /></label>
-          <label style={label}>Surveyors available<input type="number" min={1} value={f.surveyors} onChange={set("surveyors")} style={field} /></label>
-          <label style={label}>Available from<input type="date" value={f.availableFrom} onChange={set("availableFrom")} style={field} /></label>
-          <label style={label}>Available until<input type="date" value={f.availableTo} onChange={set("availableTo")} style={field} /></label>
-        </div>
-        {rate != null && (
-          <p id="standard-rate-note" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 10px", marginTop: "12px", fontSize: "12.5px", color: "var(--text-secondary)" }}>
-            {allIndia ? (
-              <>
-                <Pill tone="good">Standard rate across India</Pill>
-                <span style={money}>Every company sells {f.service} at {usd(rate)} when the location is {ALL_INDIA}.</span>
-              </>
-            ) : (
-              <>
-                <span style={money}>{f.service} has a standard rate of {usd(rate)} across India.</span>
-                <button type="button" style={linkBtn} onClick={() => setF({ ...f, location: ALL_INDIA, priceUSD: String(rate), discountPct: "" })}>
-                  Offer it in {ALL_INDIA}
-                </button>
-              </>
+      {canEdit ? (
+        <form onSubmit={submit} style={{ ...row, display: "block" }}>
+          <div style={grid}>
+            <label style={label}>Service
+              <select value={f.service} onChange={set("service")} style={field}>
+                {SERVICES.map((s) => <option key={s}>{s}</option>)}
+              </select>
+            </label>
+            <label style={label}>Port or city<input value={f.location} onChange={set("location")} placeholder={rate != null ? ALL_INDIA : "Mundra"} list={rate != null ? "qualty-standard-locations" : undefined} style={field} /></label>
+            {rate != null && (
+              <datalist id="qualty-standard-locations">
+                <option value={ALL_INDIA} />
+              </datalist>
             )}
-          </p>
-        )}
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px", marginTop: "12px" }}>
-          <label style={{ ...label, flexDirection: "row", alignItems: "center", gap: "6px", fontSize: "12.5px" }}>
-            <input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Show to customers
-          </label>
-          <button type="submit" className="btn-primary" style={{ padding: "8px 16px", fontSize: "13px" }}>{editId ? "Save changes" : "Add listing"}</button>
-          {editId && <button type="button" style={linkBtn} onClick={() => { setEditId(null); setF(blankListing()); setProblems([]); }}>Cancel</button>}
-          {preview !== null && (
-            <span style={{ fontSize: "12.5px", color: "var(--text-secondary)", ...money }}>
-              You get {usd(preview)}. Customers see {usd(customerPrice(preview))} (includes Qualty&apos;s {MARGIN_PCT}%)
-            </span>
+            <label style={label}>Commodities (comma separated, blank = any)<input value={f.commodities} onChange={set("commodities")} placeholder="Rice, Wheat" style={field} /></label>
+            <label style={label}>Price (USD)
+              <input
+                type="number"
+                min={1}
+                value={allIndia ? String(rate) : f.priceUSD}
+                onChange={set("priceUSD")}
+                readOnly={allIndia}
+                aria-describedby={allIndia ? "standard-rate-note" : undefined}
+                style={{ ...field, ...money, ...(allIndia ? { backgroundColor: "var(--bg-subtle)", color: "var(--text-secondary)" } : {}) }}
+              />
+            </label>
+            <label style={label}>Discount %
+              <input type="number" min={0} max={99} value={allIndia ? "" : f.discountPct} onChange={set("discountPct")} placeholder="0" disabled={allIndia} style={{ ...field, ...(allIndia ? { backgroundColor: "var(--bg-subtle)" } : {}) }} />
+            </label>
+            <label style={label}>Turnaround (days)<input type="number" min={1} value={f.turnaroundDays} onChange={set("turnaroundDays")} style={field} /></label>
+            <label style={label}>Surveyors available<input type="number" min={1} value={f.surveyors} onChange={set("surveyors")} style={field} /></label>
+            <label style={label}>Available from<input type="date" value={f.availableFrom} onChange={set("availableFrom")} style={field} /></label>
+            <label style={label}>Available until<input type="date" value={f.availableTo} onChange={set("availableTo")} style={field} /></label>
+          </div>
+          {rate != null && (
+            <p id="standard-rate-note" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px 10px", marginTop: "12px", fontSize: "12.5px", color: "var(--text-secondary)" }}>
+              {allIndia ? (
+                <>
+                  <Pill tone="good">Standard rate across India</Pill>
+                  <span style={money}>Every company sells {f.service} at {usd(rate)} when the location is {ALL_INDIA}.</span>
+                </>
+              ) : (
+                <>
+                  <span style={money}>{f.service} has a standard rate of {usd(rate)} across India.</span>
+                  <button type="button" style={linkBtn} onClick={() => setF({ ...f, location: ALL_INDIA, priceUSD: String(rate), discountPct: "" })}>
+                    Offer it in {ALL_INDIA}
+                  </button>
+                </>
+              )}
+            </p>
           )}
-        </div>
-        <Problems list={problems} />
-      </form>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px", marginTop: "12px" }}>
+            <label style={{ ...label, flexDirection: "row", alignItems: "center", gap: "6px", fontSize: "12.5px" }}>
+              <input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Show to customers
+            </label>
+            <button type="submit" className="btn-primary" style={{ padding: "8px 16px", fontSize: "13px" }}>{editId ? "Save changes" : "Add listing"}</button>
+            {editId && <button type="button" style={linkBtn} onClick={() => { setEditId(null); setF(blankListing()); setProblems([]); }}>Cancel</button>}
+            {preview !== null && (
+              <span style={{ fontSize: "12.5px", color: "var(--text-secondary)", ...money }}>
+                You get {usd(preview)}. Customers see {usd(customerPrice(preview))} (includes Qualty&apos;s {MARGIN_PCT}%)
+              </span>
+            )}
+          </div>
+          <Problems list={problems} />
+        </form>
+      ) : (
+        <p style={{ fontSize: "12.5px", color: "var(--text-secondary)" }}>
+          View-only for inspectors. Company owners and sales manage service store listings and prices.
+        </p>
+      )}
       {listings.length === 0 ? (
-        <Empty>No listings yet. Add one so customers can book you without waiting for bids.</Empty>
+        <Empty>{canEdit ? "No listings yet. Add one so customers can book you without waiting for bids." : "No listings added by your company yet."}</Empty>
       ) : (
         listings.map((l) => (
           <div key={l.id} style={{ ...row, opacity: l.active ? 1 : 0.65 }}>
@@ -684,10 +699,12 @@ function StoreTab({ company }: { company: Company }) {
                 {l.availableFrom} to {l.availableTo} · {l.commodities.length ? l.commodities.join(", ") : "Any commodity"}
               </div>
             </div>
-            <div style={{ display: "flex", gap: "12px" }}>
-              <button style={linkBtn} onClick={() => edit(l)}>Edit</button>
-              <button style={{ ...linkBtn, color: "var(--danger-text)" }} onClick={() => void run(deleteListing(l.id))}>Delete</button>
-            </div>
+            {canEdit && (
+              <div style={{ display: "flex", gap: "12px" }}>
+                <button style={linkBtn} onClick={() => edit(l)}>Edit</button>
+                <button style={{ ...linkBtn, color: "var(--danger-text)" }} onClick={() => void run(deleteListing(l.id))}>Delete</button>
+              </div>
+            )}
           </div>
         ))
       )}
@@ -721,11 +738,12 @@ function Figures({ items }: { items: [string, number, string][] }) {
 }
 
 /** Booked orders and what the company is owed. Qualty collects from the customer, so no invoice figures here. */
-function PayoutsTab({ company }: { company: Company }) {
+function PayoutsTab({ company, onOpenKyc }: { company: Company; onOpenKyc?: () => void }) {
   const db = useDB();
   const orders = db.orders.filter((o) => isOurs(o, company) && o.status !== "enquiry");
   const due = orders.filter((o) => o.paidAt).reduce((s, o) => s + (o.priceUSD ?? 0), 0);
   const waiting = orders.filter((o) => !o.paidAt).reduce((s, o) => s + (o.priceUSD ?? 0), 0);
+  const bankDoc = company.kyc.find((d) => d.type === "Cancelled cheque / bank letter");
   return (
     <Panel title="Payouts" hint="Qualty collects payment from the customer. Once the customer has paid, your payout for the job is due.">
       <Figures
@@ -734,6 +752,22 @@ function PayoutsTab({ company }: { company: Company }) {
           ["Waiting for customers", waiting, "var(--warning-text)"],
         ]}
       />
+      <div style={row}>
+        <div style={{ fontSize: "12.5px", color: "var(--text-secondary)" }}>
+          {bankDoc?.status === "verified" ? (
+            <>Payout bank document on file: <Pill tone="good">Verified</Pill></>
+          ) : bankDoc?.status === "submitted" ? (
+            <>Payout bank document ({bankDoc.fileName}): <Pill tone="warn">Under review</Pill></>
+          ) : (
+            "Add your cancelled cheque / bank letter in KYC so Qualty knows which bank account to pay out to."
+          )}
+        </div>
+        {onOpenKyc && bankDoc?.status !== "verified" && (
+          <button type="button" style={linkBtn} onClick={onOpenKyc}>
+            {bankDoc ? "Update bank doc in KYC" : "Add bank doc in KYC"}
+          </button>
+        )}
+      </div>
       {orders.length === 0 ? (
         <Empty>No booked orders yet. Payouts show here once a customer books you.</Empty>
       ) : (

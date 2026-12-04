@@ -91,6 +91,8 @@ describe("team", () => {
     expect(db().team[0]).toMatchObject({ id: owner.id, role: "owner" });
     expect(S.canAccess("sales", "payments")).toBe(false);
     expect(S.canAccess("finance", "payments")).toBe(true);
+    expect(S.canAccess("inspector", "store")).toBe(true);
+    expect(S.canAccess("inspector", "payments")).toBe(true);
     expect(c.id).toBeTruthy();
   });
 });

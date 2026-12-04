@@ -242,6 +242,20 @@ test("team invites and role-based access", async ({ page }) => {
   await expect(c.getByRole("tab", { name: "Team", exact: true })).toHaveCount(0);
 
   await c.getByLabel("Signed in as").selectOption({ label: "Ravi (Owner)" });
+  await tab(page, "Team");
+  await c.getByLabel("Name").fill("Vikram");
+  await c.getByLabel("Email").fill("vikram@acme.in");
+  await c.locator("form").getByRole("combobox").first().selectOption("inspector");
+  await c.getByRole("button", { name: "Send invite" }).click();
+  await c.getByRole("button", { name: "Mark accepted" }).click();
+
+  await c.getByLabel("Signed in as").selectOption({ label: "Vikram (Inspector)" });
+  await expect(c.getByRole("tab", { name: "Service store" })).toBeVisible();
+  await expect(c.getByRole("tab", { name: "Payouts" })).toBeVisible();
+  await tab(page, "Service store");
+  await expect(c.getByText(/View-only for inspectors/)).toBeVisible();
+
+  await c.getByLabel("Signed in as").selectOption({ label: "Ravi (Owner)" });
   await tab(page, "KYC");
   await expect(c.getByText("Missing")).toHaveCount(4);
 });

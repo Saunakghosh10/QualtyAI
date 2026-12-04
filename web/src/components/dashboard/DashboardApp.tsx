@@ -1,11 +1,11 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { SignOut } from "@phosphor-icons/react";
 import AccountModal from "@/components/AccountModal";
 import Toaster from "@/components/Toaster";
-import { ConsoleCard, CompanySetup, CompanySwitcher, QualtyTeamPanel, useMyCompanies } from "@/components/CompanyConsole";
+import { ConsoleCard, CompanySetup, CompanySwitcher, QualtyTeamPanel, useMyCompanies, type ConsoleTab } from "@/components/CompanyConsole";
 import CompanyHeader from "@/components/dashboard/CompanyHeader";
 import { signOut } from "@/lib/store";
 import { run } from "@/lib/notify";
@@ -18,6 +18,7 @@ const openAuth = (mode: "signin" | "signup") =>
 export default function DashboardApp() {
   const viewer = useViewer();
   const { mine, company, setCompanyId, session } = useMyCompanies();
+  const [tab, setTab] = useState<ConsoleTab>("enquiries");
   const workspace = viewer.kind === "company" || viewer.kind === "admin" || viewer.kind === "demo";
   const who = viewer.kind === "admin" ? "Qualty team" : viewer.kind === "company" ? "Company" : null;
 
@@ -67,8 +68,8 @@ export default function DashboardApp() {
           />
         ) : company ? (
           <>
-            <CompanyHeader company={company} />
-            <ConsoleCard company={company} identity={false} roomsInNewTab />
+            <CompanyHeader company={company} onSelectTab={(area) => setTab(area)} />
+            <ConsoleCard company={company} identity={false} roomsInNewTab activeTab={tab} onTabChange={setTab} />
           </>
         ) : viewer.kind === "admin" ? (
           <QualtyTeamPanel />

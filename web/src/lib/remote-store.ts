@@ -575,9 +575,15 @@ function start() {
   client.auth.onAuthStateChange((event, s) => {
     if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "USER_UPDATED") {
       // Defer: calling Supabase inside this callback can deadlock the auth lock.
-      setTimeout(() => {
-        if (event === "SIGNED_IN") void client.rpc("claim_invites");
-        void loadSession(s?.user.id ?? null, s?.user.email ?? "");
+      setTimeout(async () => {
+        if (event === "SIGNED_IN") {
+          try {
+            await client.rpc("claim_invites");
+          } catch {
+            // Invite claim failure shouldn't block session load.
+          }
+        }
+        await loadSession(s?.user.id ?? null, s?.user.email ?? "");
       }, 0);
     }
   });

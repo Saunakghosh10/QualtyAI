@@ -528,7 +528,7 @@ export const ROLE_ACCESS: Record<TeamRole, readonly Area[]> = {
   sales: ["orders", "enquiries", "store"],
   ops: ["orders", "certificates", "compliance"],
   finance: ["orders", "payments", "kyc"],
-  inspector: ["orders", "certificates"],
+  inspector: ["orders", "store", "payments", "certificates"],
 };
 
 export const canAccess = (role: TeamRole, area: Area) => ROLE_ACCESS[role].includes(area);

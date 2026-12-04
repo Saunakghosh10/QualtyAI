@@ -2,7 +2,7 @@
 
 import React from "react";
 import { SealCheck } from "@phosphor-icons/react";
-import { useDB, complianceState, type Company } from "@/lib/store";
+import { useDB, useSession, isRemote, canAccess, complianceState, type Area, type Company, type TeamRole } from "@/lib/store";
 import { KycPill, Pill, ACCREDITATION_STATE, isOurs, usd } from "@/components/CompanyConsole";
 
 const fmtDate = (d: string) => {
@@ -11,8 +11,11 @@ const fmtDate = (d: string) => {
 };
 
 /** Who the company is (KYC, accreditations) and the four numbers it checks every morning. */
-export default function CompanyHeader({ company }: { company: Company }) {
+export default function CompanyHeader({ company, onSelectTab }: { company: Company; onSelectTab?: (area: Area) => void }) {
   const db = useDB();
+  const { session } = useSession();
+  const me = isRemote ? db.team.find((m) => m.companyId === company.id && m.userId === session?.userId && m.status === "active") : null;
+  const role: TeamRole = me?.role ?? "owner";
   const ours = db.orders.filter((o) => isOurs(o, company));
   const openEnquiries = db.orders.filter((o) => o.status === "enquiry").length;
   const activeBookings = ours.filter((o) => o.status === "booked" || o.status === "in-progress").length;
@@ -20,11 +23,11 @@ export default function CompanyHeader({ company }: { company: Company }) {
   const listingsLive = db.listings.filter((l) => l.companyId === company.id && l.active).length;
   const accreditations = db.compliance.filter((c) => c.companyId === company.id);
 
-  const stats: { label: string; value: string; note: string }[] = [
-    { label: "Open enquiries", value: String(openEnquiries), note: "You can bid on these" },
-    { label: "Active bookings", value: String(activeBookings), note: "Booked or in progress" },
-    { label: "Payouts due", value: usd(payoutsDue), note: "Customer has paid" },
-    { label: "Listings live", value: String(listingsLive), note: "Shown in the store" },
+  const stats: { label: string; value: string; note: string; area: Area; action: string }[] = [
+    { label: "Open enquiries", value: String(openEnquiries), note: "You can bid on these", area: "enquiries", action: "View enquiries" },
+    { label: "Active bookings", value: String(activeBookings), note: "Booked or in progress", area: "orders", action: "View orders" },
+    { label: "Payouts due", value: usd(payoutsDue), note: "Customer has paid", area: "payments", action: "Open payouts" },
+    { label: "Listings live", value: String(listingsLive), note: "Shown in the store", area: "store", action: "Open service store" },
   ];
 
   return (
@@ -62,13 +65,24 @@ export default function CompanyHeader({ company }: { company: Company }) {
       </div>
 
       <dl className="dash-stats">
-        {stats.map((s) => (
-          <div key={s.label} className="dash-stat">
-            <dt>{s.label}</dt>
-            <dd className="font-heading dash-stat-value">{s.value}</dd>
-            <dd className="dash-stat-note">{s.note}</dd>
-          </div>
-        ))}
+        {stats.map((s) => {
+          const openable = onSelectTab && canAccess(role, s.area);
+          return (
+            <div key={s.label} className="dash-stat">
+              <dt>{s.label}</dt>
+              <dd className="font-heading dash-stat-value">{s.value}</dd>
+              <dd className="dash-stat-note">
+                {openable ? (
+                  <button type="button" className="dash-stat-link" onClick={() => onSelectTab(s.area)}>
+                    {s.action}
+                  </button>
+                ) : (
+                  s.note
+                )}
+              </dd>
+            </div>
+          );
+        })}
       </dl>
 
       <style jsx>{`
@@ -194,6 +208,18 @@ export default function CompanyHeader({ company }: { company: Company }) {
           font-size: 11.5px;
           color: var(--text-muted);
           margin-top: 2px;
+        }
+        .dash-stat-link {
+          background: none;
+          border: none;
+          padding: 0;
+          font: inherit;
+          font-size: 11.5px;
+          font-weight: 600;
+          color: var(--accent-primary);
+          cursor: pointer;
+          text-decoration: underline;
+          text-underline-offset: 2px;
         }
       `}</style>
     </section>
